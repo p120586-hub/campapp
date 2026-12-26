@@ -131,9 +131,19 @@ input:focus,select:focus{outline:2px solid var(--amber);outline-offset:1px;borde
       <input type="checkbox" id="f-remera" onchange="toggleRemera()">
       <label for="f-remera">Quiero remera del campamento</label>
     </div>
-    <div class="field" id="talla-wrap" style="display:none;">
-      <label>Talla</label>
-      <select id="f-talla"><option>XS</option><option>S</option><option>M</option><option selected>L</option><option>XL</option><option>XXL</option></select>
+    <div id="talla-wrap" style="display:none;">
+      <div class="field">
+        <label>Cantidad de remeras</label>
+        <input type="number" id="f-cant-remeras" min="1" max="10" value="1" oninput="actualizarCantRemeras()">
+      </div>
+      <div class="field" id="talla-unica-wrap">
+        <label>Talla</label>
+        <select id="f-talla"><option>XS</option><option>S</option><option>M</option><option selected>L</option><option>XL</option><option>XXL</option></select>
+      </div>
+      <div class="field" id="tallas-multi-wrap" style="display:none;">
+        <label>Tallas (una por remera, separadas por coma)</label>
+        <input type="text" id="f-tallas" placeholder="Ej: M, L">
+      </div>
     </div>
 
     <button class="btn" id="btn-enviar" onclick="enviarInscripcion()">Confirmar inscripción</button>
@@ -183,6 +193,13 @@ if(!CAMP_ACTIVO){
 
 function toggleRemera(){
   document.getElementById('talla-wrap').style.display = document.getElementById('f-remera').checked ? 'block' : 'none';
+  actualizarCantRemeras();
+}
+function cantidadRemerasForm(){ return Math.max(1, Math.floor(Number(document.getElementById('f-cant-remeras').value)||1)); }
+function actualizarCantRemeras(){
+  const n = cantidadRemerasForm();
+  document.getElementById('talla-unica-wrap').style.display = n>1 ? 'none' : 'block';
+  document.getElementById('tallas-multi-wrap').style.display = n>1 ? 'block' : 'none';
 }
 
 async function cargarInfoPublica(){
@@ -241,7 +258,10 @@ async function enviarInscripcion(){
   const iglesiaOtroNombre = document.getElementById('f-iglesia-otro').value.trim();
   const pastor = document.getElementById('f-pastor').value.trim();
   const quiereRemera = document.getElementById('f-remera').checked;
-  const tallaRemera = quiereRemera ? document.getElementById('f-talla').value : '';
+  const cantidadRemeras = quiereRemera ? cantidadRemerasForm() : 0;
+  const tallasTexto = document.getElementById('f-tallas').value.trim();
+  const tallasRemera = !quiereRemera ? '' : (cantidadRemeras>1 ? tallasTexto : document.getElementById('f-talla').value);
+  const tallaRemera = !quiereRemera ? '' : (cantidadRemeras>1 ? (tallasTexto.split(/[,;\/]+/)[0]||'').trim() : tallasRemera);
   const errEl = document.getElementById('err-msg');
   errEl.style.display = 'none';
 
@@ -269,7 +289,7 @@ async function enviarInscripcion(){
     const data = {
       nombre, cedula, edad, tipo, iglesiaId, pastor, telefono,
       cuotaCampamento: CONFIG.cuotaEstandar || 260000,
-      quiereRemera, tallaRemera,
+      quiereRemera, tallaRemera, tallasRemera, cantidadRemeras,
       costoRemera
     };
     await apiPost('addPersona', { data });
@@ -277,7 +297,7 @@ async function enviarInscripcion(){
     document.getElementById('success-nombre').textContent = nombre;
     const cuotaCampamentoVal = CONFIG.cuotaEstandar || 260000;
     const mensajeInversion = quiereRemera
-      ? `Total inversión: ${fmt(cuotaCampamentoVal)} campa + ${fmt(costoRemera)} remera`
+      ? `Total inversión: ${fmt(cuotaCampamentoVal)} campa + ${fmt(costoRemera * cantidadRemeras)} ${cantidadRemeras>1 ? cantidadRemeras+' remeras' : 'remera'}`
       : `Total inversión: ${fmt(cuotaCampamentoVal)} campa`;
     document.getElementById('success-inversion').textContent = mensajeInversion;
     alert(`Gracias por inscribirte al campa, ${mensajeInversion}`);

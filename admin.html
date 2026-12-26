@@ -104,6 +104,21 @@ tr:last-child td{border-bottom:none;}
   .hero h1{font-size:22px;}
 }
 
+.export-stage{position:fixed;left:-12000px;top:0;width:900px;background:#fff;z-index:-1;}
+.export-stage .table-scroll{overflow:visible!important;}
+.export-stage .table-scroll table{display:table!important;}
+.export-stage .table-scroll thead{display:table-header-group!important;}
+.export-stage .table-scroll tbody{display:table-row-group!important;}
+.export-stage .table-scroll tr{display:table-row!important;border:none!important;margin:0!important;padding:0!important;border-radius:0!important;background:transparent!important;}
+.export-stage .table-scroll th,.export-stage .table-scroll td{display:table-cell!important;padding:10px 8px!important;border-bottom:1px solid var(--line)!important;}
+.export-stage .table-scroll td::before{content:none!important;}
+.export-stage .two-col,.export-stage .split-row{grid-template-columns:1fr 1fr!important;}
+.bus-wrap{position:relative;}
+.bus-list{position:absolute;left:0;right:0;top:100%;margin-top:3px;max-height:260px;overflow-y:auto;background:#fff;border:1.5px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);z-index:600;display:none;}
+.bus-item{padding:9px 12px;font-size:14px;cursor:pointer;border-bottom:1px solid var(--line);}
+.bus-item:last-child{border-bottom:none;}
+.bus-item.act,.bus-item:hover{background:#FDF1D8;}
+.bus-empty{padding:10px 12px;font-size:13px;color:var(--ink-soft);}
 .section-sub{font-size:12.5px;color:var(--ink-soft);}
 .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 @media(max-width:520px){.two-col{grid-template-columns:1fr;}}
@@ -137,6 +152,16 @@ tr:last-child td{border-bottom:none;}
 
 <div id="loading-veil" class="loading-veil" style="display:none;">Sincronizando con la planilla...</div>
 
+<div id="export-veil" style="display:none;position:fixed;inset:0;background:rgba(250,246,236,.8);z-index:900;align-items:center;justify-content:center;font-weight:600;color:var(--forest-dk);">Generando imagen...</div>
+<div id="export-preview-overlay" style="display:none;position:fixed;inset:0;background:rgba(21,48,41,.8);z-index:950;flex-direction:column;align-items:center;padding:12px;gap:10px;">
+  <div style="color:#fff;font-size:13px;text-align:center;">Tocá <b>Compartir</b> para enviarla por WhatsApp, o <b>Descargar</b>. También podés mantener presionada la imagen para guardarla.</div>
+  <div style="flex:1;overflow:auto;width:100%;max-width:640px;background:#fff;border-radius:10px;"><img id="export-preview-img" alt="Vista previa" style="width:100%;display:block;"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+    <button class="btn amber" id="export-btn-share" onclick="compartirExport()">📤 Compartir</button>
+    <button class="btn" onclick="descargarExport()">⬇️ Descargar</button>
+    <button class="btn ghost" style="background:#fff;" onclick="cerrarVistaExport()">Cerrar</button>
+  </div>
+</div>
 <div id="edit-modal-overlay" style="display:none;position:fixed;inset:0;background:rgba(21,48,41,.55);z-index:800;align-items:center;justify-content:center;padding:16px;">
   <div class="card" style="max-width:440px;width:100%;max-height:88vh;overflow-y:auto;margin-bottom:0;">
     <h2 id="edit-modal-title">Editar</h2>
@@ -181,6 +206,8 @@ tr:last-child td{border-bottom:none;}
   <button class="tab-btn" data-tab="estado">Estado por persona</button>
   <button class="tab-btn" data-tab="iglesias">Iglesias</button>
   <button class="tab-btn" data-tab="subactividades">Subactividades</button>
+  <button class="tab-btn" data-tab="listado">Listado</button>
+  <button class="tab-btn" data-tab="presupuesto">Presupuesto</button>
   <button class="tab-btn" data-tab="reuniones">Reuniones</button>
   <button class="tab-btn" data-tab="cajabanco">Caja ↔ Banco</button>
   <button class="tab-btn" data-tab="remeras">Remeras</button>
@@ -200,6 +227,7 @@ tr:last-child td{border-bottom:none;}
         <div style="text-align:right;flex-shrink:0;">
           <div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--amber);font-weight:700;">Inscriptos</div>
           <div id="resumen-count-inscriptos" style="font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:700;color:var(--amber);line-height:1;">0</div>
+          <div id="resumen-desglose-inscriptos" style="font-size:10.5px;color:#D9E4DB;margin-top:3px;white-space:nowrap;"></div>
         </div>
       </div>
       <div style="display:flex;height:4px;">
@@ -231,7 +259,6 @@ tr:last-child td{border-bottom:none;}
 
     <div class="card" style="border:1.5px solid var(--forest);">
       <h2>💰 Resumen de caja y banco</h2>
-      <div class="stats" id="resumen-ingresos-medio"></div>
       <div class="two-col" id="resumen-saldos" style="margin-top:6px;"></div>
     </div>
 
@@ -249,7 +276,7 @@ tr:last-child td{border-bottom:none;}
         <div class="field"><label>Cédula de identidad</label><input type="text" id="i-cedula"></div>
         <div class="field"><label>Edad</label><input type="number" id="i-edad" min="0"></div>
         <div class="field"><label>Tipo</label><select id="i-tipo" onchange="actualizarCostoRemeraDefault()"><option value="acampante" selected>Acampante</option><option value="staff">Staff</option></select></div>
-        <div class="field"><label>Iglesia</label><select id="i-iglesia" onchange="toggleIglesiaOtroAdmin()"></select></div>
+        <div class="field"><label>Iglesia</label><select data-buscable="1" id="i-iglesia" onchange="toggleIglesiaOtroAdmin()"></select></div>
         <div class="field" id="i-iglesia-otro-wrap" style="display:none;"><label>Nombre de la iglesia</label><input type="text" id="i-iglesia-otro" placeholder="Escribí el nombre"></div>
         <div class="field"><label>Pastor / líder</label><input type="text" id="i-pastor"></div>
         <div class="field"><label>Teléfono (opcional)</label><input type="tel" id="i-telefono"></div>
@@ -261,9 +288,12 @@ tr:last-child td{border-bottom:none;}
         <label for="i-remera">Quiere remera</label>
       </div>
       <div class="grid" id="i-remera-campos" style="display:none;">
-        <div class="field"><label>Talla</label><select id="i-talla"><option>XS</option><option>S</option><option>M</option><option selected>L</option><option>XL</option><option>XXL</option></select></div>
-        <div class="field"><label>Costo remera (Gs.)</label><input type="number" id="i-costo-remera" step="1000"></div>
+        <div class="field"><label>Cantidad de remeras</label><input type="number" id="i-cant-remeras" min="1" max="20" value="1" oninput="actualizarCantRemerasForm()"></div>
+        <div class="field" id="i-talla-wrap"><label>Talla</label><select id="i-talla"><option>XS</option><option>S</option><option>M</option><option selected>L</option><option>XL</option><option>XXL</option></select></div>
+        <div class="field" id="i-tallas-wrap" style="display:none;"><label>Tallas (una por remera, separadas por coma)</label><input type="text" id="i-tallas" placeholder="Ej: M, L"></div>
+        <div class="field"><label>Costo por remera (Gs.)</label><input type="number" id="i-costo-remera" step="1000"></div>
       </div>
+      <div class="small-note" id="i-remera-total" style="display:none;"></div>
       <button class="btn" id="btn-inscribir" onclick="agregarInscripto()">Inscribir</button>
     </div>
     <div class="card">
@@ -300,7 +330,7 @@ tr:last-child td{border-bottom:none;}
       <div id="simple-mov-wrap">
         <div class="grid">
           <div class="field"><label>Item</label><select id="m-item"></select></div>
-          <div class="field" id="wrap-m-persona"><label>Inscripto (si es pago de obligación)</label><select id="m-persona"><option value="">— No corresponde a una persona —</option></select></div>
+          <div class="field" id="wrap-m-persona"><label>Inscripto (si es pago de obligación)</label><select data-buscable="1" id="m-persona"><option value="">— No corresponde a una persona —</option></select></div>
         </div>
       </div>
 
@@ -337,7 +367,7 @@ tr:last-child td{border-bottom:none;}
   <div class="panel" id="panel-estado">
     <div class="card">
       <h2>🧾 Estado de cuenta por inscripto</h2>
-      <div class="field" style="max-width:320px;"><label>Seleccionar inscripto</label><select id="e-persona" onchange="renderEstadoPersona()"></select></div>
+      <div class="field" style="max-width:320px;"><label>Seleccionar inscripto</label><select data-buscable="1" id="e-persona" onchange="renderEstadoPersona()"></select></div>
       <div id="estado-persona-detalle"></div>
       <div class="row-actions" id="estado-persona-acciones" style="display:none;">
         <button class="btn amber" onclick="exportarPDF('estado-persona-card','Estado de cuenta')">📄 Exportar (PDF)</button>
@@ -354,7 +384,7 @@ tr:last-child td{border-bottom:none;}
     </div>
     <div class="card">
       <h2>🧾 Estado de cuenta por iglesia</h2>
-      <div class="field" style="max-width:320px;"><label>Seleccionar iglesia</label><select id="ig-select-estado" onchange="renderEstadoIglesia()"></select></div>
+      <div class="field" style="max-width:320px;"><label>Seleccionar iglesia</label><select data-buscable="1" id="ig-select-estado" onchange="renderEstadoIglesia()"></select></div>
       <div id="estado-iglesia-detalle"></div>
       <div class="row-actions" id="estado-iglesia-acciones" style="display:none;">
         <button class="btn amber" onclick="exportarPDF('estado-iglesia-card','Estado de cuenta por iglesia')">📄 Exportar (PDF)</button>
@@ -383,6 +413,10 @@ tr:last-child td{border-bottom:none;}
     <div class="card">
       <h2>📋 Mis subactividades</h2>
       <div id="sub-lista"></div>
+    </div>
+    <div class="card" id="sub-resumen-card" style="border:1.5px solid var(--forest);">
+      <h2>🧮 Resumen de utilidades (lo que pasa al resumen principal)</h2>
+      <div id="sub-resumen-total"></div>
     </div>
     <div id="sub-detalle" style="display:none;">
       <div class="card" id="sub-export-area">
@@ -429,6 +463,64 @@ tr:last-child td{border-bottom:none;}
           </table>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-listado">
+    <div class="card">
+      <h2>👥 Listado de acampantes y staff</h2>
+      <div class="grid">
+        <div class="field"><label>Mostrar</label><select id="lis-tipo" onchange="renderListado()"><option value="todos">Acampantes y staff</option><option value="acampante">Solo acampantes</option><option value="staff">Solo staff</option></select></div>
+        <div class="field"><label>Iglesia</label><select data-buscable="1" id="lis-iglesia" onchange="renderListado()"></select></div>
+        <div class="field"><label>Ordenar por</label><select id="lis-orden" onchange="renderListado()"><option value="nombre">Nombre</option><option value="iglesia">Iglesia</option></select></div>
+      </div>
+      <label style="margin-top:4px;">Columnas a mostrar</label>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;" id="lis-cols">
+        <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="cedula" checked onchange="renderListado()"> Cédula</label>
+        <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="edad" checked onchange="renderListado()"> Edad</label>
+        <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="iglesia" checked onchange="renderListado()"> Iglesia</label>
+        <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="pastor" checked onchange="renderListado()"> Pastor/líder</label>
+        <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="telefono" onchange="renderListado()"> Teléfono</label>
+        <label style="display:flex;align-items:center;gap:6px;font-weight:500;"><input type="checkbox" value="remera" onchange="renderListado()"> Remera</label>
+      </div>
+      <div class="row-actions">
+        <button class="btn ghost" onclick="exportarExcelListado()">📥 Excel</button>
+        <button class="btn ghost" onclick="exportarImagen('listado-export','Listado de inscriptos')">🖼️ Imagen (JPG)</button>
+        <button class="btn amber" onclick="exportarPDF('listado-export','Listado de inscriptos')">📄 PDF</button>
+      </div>
+    </div>
+    <div class="card" id="listado-export" style="padding:0;overflow:hidden;">
+      <div id="listado-contenido"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-presupuesto">
+    <div class="card">
+      <h2>🎯 Nuevo rubro presupuestado</h2>
+      <p class="small-note" style="margin-top:0;">Cargá lo que estimás ingresar y gastar por concepto. Abajo se compara automáticamente con lo real.</p>
+      <div class="pill-toggle" id="pres-tipo-toggle">
+        <button type="button" class="active" data-tipo="ingreso" onclick="setTipoPres('ingreso')">Ingreso</button>
+        <button type="button" data-tipo="gasto" onclick="setTipoPres('gasto')">Gasto</button>
+      </div>
+      <div class="grid">
+        <div class="field"><label>Concepto</label><input type="text" id="pres-concepto" list="pres-conceptos-list" placeholder="Ej: Cuota campamento, Alojamiento..."><datalist id="pres-conceptos-list"></datalist></div>
+        <div class="field"><label>Monto presupuestado (Gs.)</label><input type="number" id="pres-monto" step="1000" value="0"></div>
+      </div>
+      <button class="btn" onclick="agregarPresupuesto()">Agregar al presupuesto</button>
+      <div id="pres-err" style="display:none;color:var(--ember);font-size:13px;margin-top:8px;"></div>
+    </div>
+    <div class="card" id="presupuesto-export">
+      <h2>⚖️ Presupuesto vs Real</h2>
+      <div id="pres-comparacion"></div>
+    </div>
+    <div class="row-actions" style="margin-bottom:16px;">
+      <button class="btn amber" onclick="exportarPDF('presupuesto-export','Presupuesto vs Real')">📄 Exportar (PDF)</button>
+      <button class="btn ghost" onclick="exportarImagen('presupuesto-export','Presupuesto vs Real')">🖼️ Exportar (JPG)</button>
+      <button class="btn ghost" onclick="exportarExcelPresupuesto()">📥 Excel</button>
+    </div>
+    <div class="card">
+      <h2>📝 Rubros presupuestados</h2>
+      <div id="pres-lista"></div>
     </div>
   </div>
 
@@ -501,9 +593,10 @@ tr:last-child td{border-bottom:none;}
         <button class="btn ghost" onclick="exportarExcelRemeras()">📥 Remeras (Excel)</button>
       </div>
       <div class="field" style="max-width:280px;"><input type="text" id="buscar-remera" placeholder="Buscar por nombre o iglesia..." oninput="renderRemeras()"></div>
+      <div id="remeras-resumen-tallas" style="margin-bottom:10px;"></div>
       <div class="table-scroll">
         <table id="tabla-remeras">
-          <thead><tr><th>Nombre</th><th>Tipo</th><th>Talla</th><th>Precio</th><th>Iglesia</th><th>Pagado</th><th>Entregado</th></tr></thead>
+          <thead><tr><th>Nombre</th><th>Tipo</th><th>Cant.</th><th>Talla(s)</th><th>Precio c/u</th><th>Total</th><th>Iglesia</th><th>Pagado</th><th>Entregado</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -656,12 +749,15 @@ if(sessionStorage.getItem('campapp_admin_ok') === '1'){
 }
 
 /* ============ DATA (en memoria, sincronizada con Sheets) ============ */
-let DATA = { personas:[], iglesias:[], movimientos:[], transferencias:[], subactividades:[], movSub:[], reuniones:[], deliberaciones:[], config:{} };
+let DATA = { personas:[], iglesias:[], movimientos:[], transferencias:[], subactividades:[], movSub:[], reuniones:[], deliberaciones:[], presupuesto:[], config:{} };
 
 function fmt(n){ n = Number(n)||0; return "Gs. " + n.toLocaleString('es-PY',{maximumFractionDigits:0}); }
 function todayStr(){ return new Date().toISOString().slice(0,10); }
+function cantRemeras(p){ return esRemera(p) ? Math.max(1, Math.floor(Number(p.cantidadRemeras)||1)) : 0; }
+function totalRemera(p){ return cantRemeras(p) * Number(p.costoRemera||0); }
+function tallasTxt(p){ return String(p.tallasRemera||p.tallaRemera||'').trim(); }
 function obligacionTotal(p){
-  const base = Number(p.cuotaCampamento||0) + (esRemera(p) ? Number(p.costoRemera||0) : 0);
+  const base = Number(p.cuotaCampamento||0) + totalRemera(p);
   const total = base - Number(p.descuento||0);
   return total > 0 ? total : 0;
 }
@@ -697,6 +793,7 @@ async function sincronizar(showVeil){
     DATA.movSub = DATA.movSub || [];
     DATA.reuniones = DATA.reuniones || [];
     DATA.deliberaciones = DATA.deliberaciones || [];
+    DATA.presupuesto = DATA.presupuesto || [];
     renderAll();
     setSyncStatus('Sincronizado ✓');
   }catch(e){
@@ -737,6 +834,65 @@ document.getElementById('tabs').addEventListener('click', e=>{
   renderAll();
 });
 
+/* ============ SELECTORES CON BUSCADOR ============ */
+const _busRegistro = [];
+function _norm(t){ return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+function _busTexto(sel){ const o = sel.options[sel.selectedIndex]; return o ? o.text : ''; }
+function mejorarSelect(sel){
+  if(sel._bus) return;
+  sel._bus = true;
+  const wrap = document.createElement('div'); wrap.className = 'bus-wrap';
+  const inp = document.createElement('input'); inp.type = 'text'; inp.autocomplete = 'off'; inp.placeholder = 'Escribí para buscar...';
+  const lista = document.createElement('div'); lista.className = 'bus-list';
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(inp); wrap.appendChild(lista); wrap.appendChild(sel);
+  sel.style.display = 'none';
+  let activo = -1, items = [];
+  const reg = { sel, inp, shown: null };
+  _busRegistro.push(reg);
+  function sync(){ const v = sel.value + '|' + sel.options.length; if(document.activeElement !== inp){ inp.value = _busTexto(sel); } reg.shown = v; }
+  reg.sync = sync;
+  function pintar(){
+    const q = _norm(inp.value === _busTexto(sel) && inp._recien ? '' : inp.value);
+    items = Array.from(sel.options).filter(o=>_norm(o.text).includes(q));
+    activo = items.length ? 0 : -1;
+    lista.innerHTML = items.length ? items.map((o,i)=>`<div class="bus-item${i===0?' act':''}" data-i="${i}">${escH(o.text)}</div>`).join('') : '<div class="bus-empty">Sin coincidencias</div>';
+    lista.style.display = 'block';
+  }
+  function elegir(i){
+    const o = items[i]; if(!o) return;
+    sel.value = o.value; inp.value = o.text; lista.style.display = 'none';
+    sel.dispatchEvent(new Event('change', {bubbles:true}));
+  }
+  function mover(d){
+    if(!items.length) return;
+    activo = (activo + d + items.length) % items.length;
+    lista.querySelectorAll('.bus-item').forEach((el,i)=>el.classList.toggle('act', i===activo));
+    const el = lista.querySelector('.bus-item.act'); if(el) el.scrollIntoView({block:'nearest'});
+  }
+  inp.addEventListener('focus', ()=>{ inp._recien = true; inp.select(); pintar(); });
+  inp.addEventListener('input', ()=>{ inp._recien = false; pintar(); });
+  inp.addEventListener('keydown', e=>{
+    if(e.key==='ArrowDown'){ e.preventDefault(); mover(1); }
+    else if(e.key==='ArrowUp'){ e.preventDefault(); mover(-1); }
+    else if(e.key==='Enter'){ e.preventDefault(); if(activo>=0) elegir(activo); }
+    else if(e.key==='Escape'){ lista.style.display = 'none'; inp.blur(); }
+  });
+  inp.addEventListener('blur', ()=>{ setTimeout(()=>{ lista.style.display = 'none'; inp.value = _busTexto(sel); }, 180); });
+  lista.addEventListener('mousedown', e=>{ e.preventDefault(); const el = e.target.closest('.bus-item'); if(el) elegir(Number(el.dataset.i)); });
+  lista.addEventListener('touchstart', ()=>{}, {passive:true});
+  sync();
+}
+function aplicarBuscables(){
+  document.querySelectorAll('select[data-buscable]').forEach(mejorarSelect);
+  for(let i=_busRegistro.length-1;i>=0;i--){
+    const r = _busRegistro[i];
+    if(!document.body.contains(r.sel)){ _busRegistro.splice(i,1); continue; }
+    r.sync();
+  }
+}
+setInterval(aplicarBuscables, 500);
+
 /* ============ MODAL GENÉRICO DE EDICIÓN ============ */
 let editModalContext = null;
 function escAttr(s){ return (s===undefined||s===null?'':String(s)).replace(/"/g,'&quot;'); }
@@ -758,7 +914,7 @@ function abrirEdicion(tipo, id){
         <div class="field"><label>Tipo</label><select id="edit-tipo"><option value="acampante" ${p.tipo!=='staff'?'selected':''}>Acampante</option><option value="staff" ${p.tipo==='staff'?'selected':''}>Staff</option></select></div>
       </div>
       <div class="field"><label>Teléfono</label><input type="tel" id="edit-telefono" value="${escAttr(p.telefono)}"></div>
-      <div class="field"><label>Iglesia</label><select id="edit-iglesia">${DATA.iglesias.map(i=>`<option value="${i.id}" ${i.id===p.iglesiaId?'selected':''}>${i.nombre}</option>`).join('')}</select></div>
+      <div class="field"><label>Iglesia</label><select data-buscable="1" id="edit-iglesia">${DATA.iglesias.map(i=>`<option value="${i.id}" ${i.id===p.iglesiaId?'selected':''}>${i.nombre}</option>`).join('')}</select></div>
       <div class="field"><label>Pastor/líder</label><input type="text" id="edit-pastor" value="${escAttr(p.pastor)}"></div>
       <div class="two-col">
         <div class="field"><label>Cuota campamento</label><input type="number" id="edit-cuota" value="${p.cuotaCampamento||0}"></div>
@@ -766,8 +922,9 @@ function abrirEdicion(tipo, id){
       </div>
       <div class="checkbox-row"><input type="checkbox" id="edit-remera" ${tallaOk?'checked':''} onchange="document.getElementById('edit-talla-wrap').style.display=this.checked?'grid':'none'"><label>Quiere remera</label></div>
       <div class="two-col" id="edit-talla-wrap" style="display:${tallaOk?'grid':'none'};">
-        <div class="field"><label>Talla</label><select id="edit-talla">${['XS','S','M','L','XL','XXL'].map(t=>`<option ${t===p.tallaRemera?'selected':''}>${t}</option>`).join('')}</select></div>
-        <div class="field"><label>Costo remera</label><input type="number" id="edit-costo-remera" value="${p.costoRemera||0}"></div>
+        <div class="field"><label>Cantidad de remeras</label><input type="number" id="edit-cant-remeras" min="1" max="20" value="${cantRemeras(p)||1}"></div>
+        <div class="field"><label>Costo por remera</label><input type="number" id="edit-costo-remera" value="${p.costoRemera||0}"></div>
+        <div class="field" style="grid-column:1/-1;"><label>Tallas (una por remera, separadas por coma. Ej: M, L)</label><input type="text" id="edit-tallas" value="${escAttr(tallasTxt(p))}" placeholder="Ej: M"></div>
       </div>`;
   } else if(tipo==='iglesia'){
     const ig = DATA.iglesias.find(x=>x.id===id); if(!ig) return;
@@ -783,12 +940,21 @@ function abrirEdicion(tipo, id){
         <div class="field"><label>Fecha</label><input type="date" id="edit-mov-fecha" value="${m.fecha}"></div>
         <div class="field"><label>Item</label><select id="edit-mov-item">${items.map(it=>`<option ${it===m.item?'selected':''}>${it}</option>`).join('')}</select></div>
       </div>
-      <div class="field"><label>Persona</label><select id="edit-mov-persona"><option value="">— No corresponde —</option>${DATA.personas.map(p=>`<option value="${p.id}" ${p.id===m.personaId?'selected':''}>${p.nombre}</option>`).join('')}</select></div>
+      <div class="field"><label>Persona</label><select data-buscable="1" id="edit-mov-persona"><option value="">— No corresponde —</option>${DATA.personas.map(p=>`<option value="${p.id}" ${p.id===m.personaId?'selected':''}>${p.nombre}</option>`).join('')}</select></div>
       <div class="two-col">
         <div class="field"><label>Efectivo (Gs.)</label><input type="number" id="edit-mov-efectivo" value="${m.montoEfectivo||0}"></div>
         <div class="field"><label>Banco (Gs.)</label><input type="number" id="edit-mov-banco" value="${m.montoBanco||0}"></div>
       </div>
       <div class="field"><label>Descripción</label><input type="text" id="edit-mov-desc" value="${escAttr(m.desc)}"></div>`;
+  } else if(tipo==='presupuesto'){
+    const pr = DATA.presupuesto.find(x=>x.id===id); if(!pr) return;
+    titulo = 'Editar rubro presupuestado';
+    html = `
+      <div class="two-col">
+        <div class="field"><label>Tipo</label><select id="edit-pr-tipo"><option value="ingreso" ${pr.tipo==='ingreso'?'selected':''}>📥 Ingreso</option><option value="gasto" ${pr.tipo==='gasto'?'selected':''}>📤 Gasto</option></select></div>
+        <div class="field"><label>Monto (Gs.)</label><input type="number" id="edit-pr-monto" value="${pr.monto||0}"></div>
+      </div>
+      <div class="field"><label>Concepto</label><input type="text" id="edit-pr-concepto" list="pres-conceptos-list" value="${escAttr(pr.concepto)}"></div>`;
   } else if(tipo==='subactividad'){
     const sa = DATA.subactividades.find(x=>x.id===id); if(!sa) return;
     titulo = 'Editar subactividad';
@@ -846,7 +1012,9 @@ async function guardarEdicionModal(){
       cuotaCampamento: Number(document.getElementById('edit-cuota').value)||0,
       descuento: Number(document.getElementById('edit-descuento').value)||0,
       quiereRemera,
-      tallaRemera: quiereRemera ? document.getElementById('edit-talla').value : '',
+      tallaRemera: quiereRemera ? (document.getElementById('edit-tallas').value.split(/[,;\/]+/)[0]||'').trim() : '',
+      tallasRemera: quiereRemera ? document.getElementById('edit-tallas').value.trim() : '',
+      cantidadRemeras: quiereRemera ? Math.max(1, Math.floor(Number(document.getElementById('edit-cant-remeras').value)||1)) : 0,
       costoRemera: Number(document.getElementById('edit-costo-remera').value)||0
     };
     await apiPost('updatePersona', { id, data });
@@ -864,6 +1032,11 @@ async function guardarEdicionModal(){
       desc: document.getElementById('edit-mov-desc').value.trim()
     };
     await apiPost('updateMovimiento', { id, data });
+  } else if(tipo==='presupuesto'){
+    const concepto = document.getElementById('edit-pr-concepto').value.trim();
+    if(!concepto){ alert('Ingresá el concepto'); return; }
+    data = { tipo: document.getElementById('edit-pr-tipo').value, concepto, monto: Number(document.getElementById('edit-pr-monto').value)||0 };
+    await apiPost('updatePresupuesto', { id, data });
   } else if(tipo==='subactividad'){
     const nombre = document.getElementById('edit-sub-nombre').value.trim();
     if(!nombre){ alert('El nombre no puede quedar vacío'); return; }
@@ -911,7 +1084,9 @@ function iglesiaNombre(id){ const i = DATA.iglesias.find(x=>x.id===id); return i
 function renderSelectIglesias(){
   const sel = document.getElementById('i-iglesia');
   const opts = DATA.iglesias.map(i=>`<option value="${i.id}">${i.nombre}</option>`).join('');
+  const act = sel.value;
   sel.innerHTML = opts + '<option value="__otros__">Otra (especificar)</option>';
+  if(act) sel.value = act;
 }
 function toggleIglesiaOtroAdmin(){
   document.getElementById('i-iglesia-otro-wrap').style.display = document.getElementById('i-iglesia').value === '__otros__' ? 'block' : 'none';
@@ -923,10 +1098,20 @@ function actualizarCostoRemeraDefault(){
 }
 
 /* ============ PERSONAS ============ */
+function actualizarCantRemerasForm(){
+  const n = Math.max(1, Math.floor(Number(document.getElementById('i-cant-remeras').value)||1));
+  document.getElementById('i-talla-wrap').style.display = n>1 ? 'none' : 'block';
+  document.getElementById('i-tallas-wrap').style.display = n>1 ? 'block' : 'none';
+  const tot = document.getElementById('i-remera-total');
+  const unit = Number(document.getElementById('i-costo-remera').value)||0;
+  tot.style.display = n>1 ? 'block' : 'none';
+  tot.textContent = n>1 ? `Total remeras: ${n} × ${fmt(unit)} = ${fmt(n*unit)}` : '';
+}
 function toggleRemeraCampos(){
   const checked = document.getElementById('i-remera').checked;
   document.getElementById('i-remera-campos').style.display = checked ? 'grid' : 'none';
   if(checked) actualizarCostoRemeraDefault();
+  actualizarCantRemerasForm();
 }
 async function agregarInscripto(){
   const nombre = document.getElementById('i-nombre').value.trim();
@@ -941,7 +1126,10 @@ async function agregarInscripto(){
   cuota = cuota === '' ? (DATA.config.cuotaEstandar||260000) : Number(cuota);
   const descuento = Number(document.getElementById('i-descuento').value)||0;
   const quiereRemera = document.getElementById('i-remera').checked;
-  const tallaRemera = document.getElementById('i-talla').value;
+  const cantidadRemeras = quiereRemera ? Math.max(1, Math.floor(Number(document.getElementById('i-cant-remeras').value)||1)) : 0;
+  const tallasTexto = document.getElementById('i-tallas').value.trim();
+  const tallasRemera = !quiereRemera ? '' : (cantidadRemeras>1 ? tallasTexto : document.getElementById('i-talla').value);
+  const tallaRemera = !quiereRemera ? '' : (cantidadRemeras>1 ? (tallasTexto.split(/[,;\/]+/)[0]||'').trim() : tallasRemera);
   let costoRemera = document.getElementById('i-costo-remera').value;
   const remeraDefault = tipo === 'staff' ? (DATA.config.remeraEstandarStaff||75000) : (DATA.config.remeraEstandar||85000);
   costoRemera = costoRemera === '' ? remeraDefault : Number(costoRemera);
@@ -955,7 +1143,7 @@ async function agregarInscripto(){
     iglesiaId = nuevaIglesia.id;
   }
 
-  await apiPost('addPersona', { data: { nombre, cedula, edad, tipo, iglesiaId, pastor, telefono, cuotaCampamento: cuota, quiereRemera, tallaRemera, costoRemera, descuento } });
+  await apiPost('addPersona', { data: { nombre, cedula, edad, tipo, iglesiaId, pastor, telefono, cuotaCampamento: cuota, quiereRemera, tallaRemera, tallasRemera, cantidadRemeras, costoRemera, descuento } });
 
   document.getElementById('i-nombre').value='';
   document.getElementById('i-cedula').value='';
@@ -964,6 +1152,8 @@ async function agregarInscripto(){
   document.getElementById('i-pastor').value='';
   document.getElementById('i-telefono').value='';
   document.getElementById('i-tipo').value='acampante';
+  document.getElementById('i-cant-remeras').value='1';
+  document.getElementById('i-tallas').value='';
   document.getElementById('i-iglesia-otro').value='';
   document.getElementById('i-iglesia-otro-wrap').style.display='none';
   document.getElementById('i-cuota').value = DATA.config.cuotaEstandar||260000;
@@ -995,7 +1185,7 @@ function renderInscripciones(){
     const obligacion = obligacionTotal(p);
     const saldo = obligacion - pagado;
     const estado = saldo<=0 ? '<span class="tag ok">Al día</span>' : '<span class="tag pending">Pendiente</span>';
-    const remera = esRemera(p) ? `<span class="tag shirt">Sí · ${p.tallaRemera}</span>` : 'No';
+    const remera = esRemera(p) ? `<span class="tag shirt">Sí · ${cantRemeras(p)>1 ? cantRemeras(p)+' ('+escH(tallasTxt(p))+')' : escH(tallasTxt(p))}</span>` : 'No';
     const tipoTag = p.tipo==='staff' ? '<span class="tag church">Staff</span>' : '<span class="tag ok">Acampante</span>';
     return `<tr>
       <td data-label="Nombre"><b>${p.nombre}</b></td>
@@ -1019,8 +1209,12 @@ function renderInscripciones(){
 }
 function renderSelectPersonas(){
   const opts = DATA.personas.map(p=>`<option value="${p.id}">${p.nombre} (${iglesiaNombre(p.iglesiaId)})</option>`).join('');
-  document.getElementById('m-persona').innerHTML = '<option value="">— No corresponde a una persona —</option>' + opts;
-  document.getElementById('e-persona').innerHTML = '<option value="">Seleccioná...</option>' + opts;
+  const mp = document.getElementById('m-persona'), ep = document.getElementById('e-persona');
+  const mpAct = mp.value, epAct = ep.value;
+  mp.innerHTML = '<option value="">— No corresponde a una persona —</option>' + opts;
+  ep.innerHTML = '<option value="">Seleccioná...</option>' + opts;
+  if(mpAct) mp.value = mpAct;
+  if(epAct) ep.value = epAct;
 }
 
 /* ============ MOVIMIENTOS ============ */
@@ -1068,7 +1262,7 @@ function renderLineasPago(){
     <div class="grid" style="grid-template-columns:1.3fr 1fr 0.8fr auto;align-items:end;margin-bottom:4px;">
       <div class="field" style="margin-bottom:6px;">
         <label>Persona</label>
-        <select onchange="actualizarLineaPago('${l.lid}','personaId', this.value)">
+        <select data-buscable="1" onchange="actualizarLineaPago('${l.lid}','personaId', this.value)">
           <option value="">— General —</option>${personaOpts}
         </select>
       </div>
@@ -1201,7 +1395,20 @@ async function toggleEntregado(id){
   if(!p) return;
   await apiPost('updatePersona', { id, data: { entregadoRemera: !esEntregado(p) } });
 }
+function conteoTallas(){
+  const map = {}; let total = 0;
+  DATA.personas.filter(esRemera).forEach(p=>{
+    const n = cantRemeras(p);
+    const lista = tallasTxt(p).split(/[,;\/]+/).map(x=>x.trim().toUpperCase()).filter(Boolean);
+    for(let i=0;i<n;i++){ const t = lista[i] || lista[lista.length-1] || 'S/D'; map[t] = (map[t]||0)+1; total++; }
+  });
+  const orden = ['XS','S','M','L','XL','XXL'];
+  const keys = Object.keys(map).sort((a,b)=>{ const ia=orden.indexOf(a), ib=orden.indexOf(b); return (ia<0?99:ia)-(ib<0?99:ib) || a.localeCompare(b); });
+  return { map, total, keys };
+}
 function renderRemeras(){
+  const rt = document.getElementById('remeras-resumen-tallas');
+  if(rt){ const c = conteoTallas(); rt.innerHTML = c.total ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"><span class="tag church">Total remeras: ${c.total}</span>${c.keys.map(k=>`<span class="tag shirt">${escH(k)}: ${c.map[k]}</span>`).join('')}</div>` : ''; }
   const q = (document.getElementById('buscar-remera')?.value||'').toLowerCase();
   const tbody = document.querySelector('#tabla-remeras tbody');
   if(!tbody) return;
@@ -1210,16 +1417,18 @@ function renderRemeras(){
     const ig = iglesiaNombre(p.iglesiaId).toLowerCase();
     return p.nombre.toLowerCase().includes(q) || ig.includes(q);
   });
-  if(!filtradas.length){ tbody.innerHTML = `<tr><td colspan="7"><div class="empty">Nadie pidió remera todavía (o no coincide con la búsqueda).</div></td></tr>`; return; }
+  if(!filtradas.length){ tbody.innerHTML = `<tr><td colspan="9"><div class="empty">Nadie pidió remera todavía (o no coincide con la búsqueda).</div></td></tr>`; return; }
   tbody.innerHTML = filtradas.map(p=>{
-    const pagado = pagadoRemera(p) >= Number(p.costoRemera||0) && Number(p.costoRemera||0) > 0;
+    const pagado = pagadoRemera(p) >= totalRemera(p) && totalRemera(p) > 0;
     const entregado = esEntregado(p);
     const tipoTag = p.tipo==='staff' ? '<span class="tag church">Staff</span>' : '<span class="tag ok">Acampante</span>';
     return `<tr>
       <td data-label="Nombre"><b>${p.nombre}</b></td>
       <td data-label="Tipo">${tipoTag}</td>
-      <td data-label="Talla">${p.tallaRemera||'—'}</td>
-      <td data-label="Precio" class="mono">${fmt(p.costoRemera)}</td>
+      <td data-label="Cant.">${cantRemeras(p)}</td>
+      <td data-label="Talla(s)">${escH(tallasTxt(p))||'—'}</td>
+      <td data-label="Precio c/u" class="mono">${fmt(p.costoRemera)}</td>
+      <td data-label="Total" class="mono">${fmt(totalRemera(p))}</td>
       <td data-label="Iglesia">${iglesiaNombre(p.iglesiaId)}</td>
       <td data-label="Pagado">${pagado? '<span class="tag ok">Sí</span>' : '<span class="tag pending">No</span>'}</td>
       <td data-label="Entregado">
@@ -1246,7 +1455,7 @@ function renderEstadoPersona(){
       ${logoHtml()}
       <h3 style="font-size:20px;margin-bottom:2px;">${p.nombre}</h3>
       <p class="small-note" style="margin-top:0;">${p.cedula? 'C.I. '+p.cedula+' · ':''}${iglesiaNombre(p.iglesiaId)}${p.edad? ' · '+p.edad+' años':''}${p.pastor? ' · Pastor/líder: '+p.pastor:''}${p.telefono? ' · '+p.telefono:''}</p>
-      <div class="small-note" style="margin-bottom:10px;">Cuota campamento: <b>${fmt(p.cuotaCampamento)}</b>${esRemera(p)? ' · Remera ('+p.tallaRemera+'): <b>'+fmt(p.costoRemera)+'</b>' : ' · Sin remera'}${Number(p.descuento)? ' · Descuento: <b>-'+fmt(p.descuento)+'</b>':''}</div>
+      <div class="small-note" style="margin-bottom:10px;">Cuota campamento: <b>${fmt(p.cuotaCampamento)}</b>${esRemera(p)? ' · '+(cantRemeras(p)>1 ? cantRemeras(p)+' remeras ('+escH(tallasTxt(p))+') × '+fmt(p.costoRemera)+' = ' : 'Remera ('+escH(tallasTxt(p))+'): ')+'<b>'+fmt(totalRemera(p))+'</b>' : ' · Sin remera'}${Number(p.descuento)? ' · Descuento: <b>-'+fmt(p.descuento)+'</b>':''}</div>
       <div class="stats" style="margin-top:10px;">
         <div class="stat forest"><div class="stat-label">Obligación total</div><div class="stat-val">${fmt(obligacion)}</div></div>
         <div class="stat"><div class="stat-label">Pagado</div><div class="stat-val">${fmt(pagado)}</div></div>
@@ -1550,6 +1759,27 @@ function renderSubactividades(){
     </div>`;
   }).join('') + `</div>` : '<div class="empty">Todavía no creaste ninguna subactividad.</div>';
 
+  const nt = netoTotalSubs();
+  document.getElementById('sub-resumen-total').innerHTML = subs.length ? `
+    <div class="table-scroll"><table>
+      <thead><tr><th>Subactividad</th><th>Ingresos</th><th>Gastos</th><th>Utilidad</th><th>Neto efectivo</th><th>Neto banco</th></tr></thead>
+      <tbody>${subs.map(sa=>{ const t = totalesSub(sa.id); return `<tr>
+        <td data-label="Subactividad"><b>${escH(sa.nombre)}</b></td>
+        <td data-label="Ingresos" class="mono amt-in">${fmt(t.ing)}</td>
+        <td data-label="Gastos" class="mono amt-out">${fmt(t.ga)}</td>
+        <td data-label="Utilidad" class="mono ${t.neto>=0?'amt-in':'amt-out'}">${fmt(t.neto)}</td>
+        <td data-label="Neto efectivo" class="mono">${fmt(t.ef)}</td>
+        <td data-label="Neto banco" class="mono">${fmt(t.ba)}</td></tr>`; }).join('')}
+        <tr style="background:var(--cream,#F8F4E9);font-weight:700;">
+        <td data-label="Subactividad">TOTAL UTILIDADES</td>
+        <td data-label="Ingresos" class="mono">${fmt(nt.ing)}</td>
+        <td data-label="Gastos" class="mono">${fmt(nt.ga)}</td>
+        <td data-label="Utilidad" class="mono ${nt.neto>=0?'amt-in':'amt-out'}">${fmt(nt.neto)}</td>
+        <td data-label="Neto efectivo" class="mono">${fmt(nt.ef)}</td>
+        <td data-label="Neto banco" class="mono">${fmt(nt.ba)}</td></tr>
+      </tbody></table></div>
+    <p class="small-note">En el Resumen principal aparece una sola línea: <b>${nt.neto>=0?'Ganancia neta':'Resultado negativo'} – Subactividades</b> por ${fmt(Math.abs(nt.neto))}.</p>` : '<div class="empty">Sin subactividades todavía.</div>';
+
   const det = document.getElementById('sub-detalle');
   if(!subSel){ det.style.display='none'; return; }
   det.style.display='block';
@@ -1619,10 +1849,12 @@ function renderResumen(){
   const hoy = new Date().toLocaleDateString('es-PY', { day:'2-digit', month:'long', year:'numeric' });
   document.getElementById('resumen-subtitulo').textContent = `Resumen general · Generado el ${hoy}`;
   document.getElementById('resumen-count-inscriptos').textContent = DATA.personas.length;
+  const nStaff = DATA.personas.filter(p=>p.tipo==='staff').length;
+  document.getElementById('resumen-desglose-inscriptos').textContent = `Acamp. ${DATA.personas.length-nStaff} · Staff ${nStaff}`;
 
-  const subsT = (DATA.subactividades||[]).map(sa=>totalesSub(sa.id)).filter(t=>t.n>0);
-  const subIng = subsT.filter(t=>t.neto>=0).reduce((s,t)=>s+t.neto,0);
-  const subGa = subsT.filter(t=>t.neto<0).reduce((s,t)=>s-t.neto,0);
+  const nsub = netoTotalSubs();
+  const subIng = nsub.neto>=0 ? nsub.neto : 0;
+  const subGa = nsub.neto<0 ? -nsub.neto : 0;
   const totalIngresos = DATA.movimientos.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+Number(m.monto),0) + subIng;
   const totalGastos = DATA.movimientos.filter(m=>m.tipo==='gasto').reduce((s,m)=>s+Number(m.monto),0) + subGa;
   const totalObl = DATA.personas.reduce((s,p)=>s+obligacionTotal(p),0);
@@ -1630,18 +1862,14 @@ function renderResumen(){
   const porCobrar = Math.max(totalObl - totalPagadoObl, 0);
   const {caja, banco} = calcularSaldos();
   const resultadoNeto = caja + banco;
-  const totalIngresoEfectivo = DATA.movimientos.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+Number(m.montoEfectivo||0),0) + subsT.reduce((s,t)=>s+Math.max(t.ef,0),0);
-  const totalIngresoBanco = DATA.movimientos.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+Number(m.montoBanco||0),0) + subsT.reduce((s,t)=>s+Math.max(t.ba,0),0);
+  const disponible = caja + banco;
 
   document.getElementById('resumen-stats').innerHTML = `
     <div class="stat forest"><div class="stat-label">Total ingresos</div><div class="stat-val">${fmt(totalIngresos)}</div></div>
     <div class="stat ember"><div class="stat-label">Total gastos</div><div class="stat-val">${fmt(totalGastos)}</div></div>
-    <div class="stat ${resultadoNeto>=0?'forest':'ember'}"><div class="stat-label">Resultado neto</div><div class="stat-val">${fmt(resultadoNeto)}</div></div>
+    <div class="stat ${resultadoNeto>=0?'forest':'ember'}"><div class="stat-label">Saldo disponible</div><div class="stat-val">${fmt(resultadoNeto)}</div></div>
     <div class="stat amber"><div class="stat-label">Por cobrar</div><div class="stat-val">${fmt(porCobrar)}</div></div>`;
 
-  document.getElementById('resumen-ingresos-medio').innerHTML = `
-    <div class="stat"><div class="stat-label">💵 Total ingresos efectivo</div><div class="stat-val">${fmt(totalIngresoEfectivo)}</div></div>
-    <div class="stat"><div class="stat-label">🏦 Total ingresos transferencia</div><div class="stat-val">${fmt(totalIngresoBanco)}</div></div>`;
   document.getElementById('resumen-saldos').innerHTML = `
     <div class="stat forest">
       <div class="stat-label">💵 Saldo en caja (efectivo)</div>
@@ -1652,6 +1880,11 @@ function renderResumen(){
       <div class="stat-label">🏦 Saldo en banco (transf.)</div>
       <div class="stat-val">${fmt(banco)}</div>
       <div class="small-note" style="margin-top:2px;">Ingresos transf. − Gastos transf.</div>
+    </div>
+    <div class="stat forest" style="grid-column:1/-1;">
+      <div class="stat-label">💰 Total disponible (caja + banco)</div>
+      <div class="stat-val">${fmt(disponible)}</div>
+      <div class="small-note" style="margin-top:2px;">Es lo que hay hoy entre efectivo y banco</div>
     </div>`;
 
   const tbody = document.querySelector('#tabla-resumen-iglesias tbody');
@@ -1691,7 +1924,7 @@ function renderResumen(){
   renderConceptos();
 }
 /* Estado de resultados: Ingresos / rubros / Gastos / rubros / Resultado */
-function estadoResultadosHTML(ingresos, gastos){
+function estadoResultadosHTML(ingresos, gastos, extra){
   const num = v => fmt(v).replace('Gs. ','');
   const tI = ingresos.reduce((s,x)=>s+x[1],0), tG = gastos.reduce((s,x)=>s+x[1],0);
   const res = tI - tG;
@@ -1721,9 +1954,18 @@ function estadoResultadosHTML(ingresos, gastos){
       <span style="font-weight:700;font-size:14px;letter-spacing:.03em;color:${colRes};">RESULTADO / SALDO</span>
       <span style="font-family:'JetBrains Mono',monospace;font-weight:700;font-size:20px;color:${colRes};">${num(res)}</span>
     </div>
+    ${extra ? `<div style="margin-top:8px;padding:8px 16px;font-size:12.5px;color:var(--ink-soft);">
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:2px 0;"><span>Saldo inicial</span><span style="font-family:'JetBrains Mono',monospace;font-weight:600;">${num(extra.saldoInicial)}</span></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;padding:2px 0;border-top:1px solid var(--line);margin-top:3px;"><span style="font-weight:700;color:var(--ink);">Total disponible</span><span style="font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--ink);">${num(extra.disponible)}</span></div>
+    </div>` : ''}
   </div>`;
 }
 
+/* Suma de la utilidad de todas las subactividades con movimientos: es lo que pasa al resumen principal */
+function netoTotalSubs(){
+  const ts = (DATA.subactividades||[]).map(sa=>totalesSub(sa.id)).filter(t=>t.n>0);
+  return { n: ts.length, neto: ts.reduce((s,t)=>s+t.neto,0), ing: ts.reduce((s,t)=>s+t.ing,0), ga: ts.reduce((s,t)=>s+t.ga,0), ef: ts.reduce((s,t)=>s+t.ef,0), ba: ts.reduce((s,t)=>s+t.ba,0) };
+}
 function conceptosPrincipal(){
   const porConcepto = (tipoMov)=>{
     const map = {};
@@ -1734,18 +1976,21 @@ function conceptosPrincipal(){
   };
   const ingresos = porConcepto('ingreso');
   const gastos = porConcepto('gasto');
-  (DATA.subactividades||[]).forEach(sa=>{
-    const t = totalesSub(sa.id);
-    if(!t.n) return;
-    if(t.neto>=0) ingresos.push(['Ganancia neta – '+sa.nombre, t.neto]);
-    else gastos.push(['Resultado negativo – '+sa.nombre, -t.neto]);
-  });
+  const netoSubs = netoTotalSubs();
+  if(netoSubs.n){
+    if(netoSubs.neto>=0) ingresos.push(['Ganancia neta – Subactividades', netoSubs.neto]);
+    else gastos.push(['Resultado negativo – Subactividades', -netoSubs.neto]);
+  }
   ingresos.sort((a,b)=>b[1]-a[1]); gastos.sort((a,b)=>b[1]-a[1]);
   return { ingresos, gastos };
 }
+function extraSaldos(){
+  const { caja, banco } = calcularSaldos();
+  return { saldoInicial: (Number(DATA.config.saldoInicialCaja)||0) + (Number(DATA.config.saldoInicialBanco)||0), disponible: caja + banco };
+}
 function renderConceptos(){
   const { ingresos, gastos } = conceptosPrincipal();
-  document.getElementById('estado-resultados-main').innerHTML = estadoResultadosHTML(ingresos, gastos);
+  document.getElementById('estado-resultados-main').innerHTML = estadoResultadosHTML(ingresos, gastos, extraSaldos());
 }
 
 /* ============ EXPORTAR A EXCEL ============ */
@@ -1773,11 +2018,11 @@ function descargarExcel(archivo, hojas){
 function fechaTxt(f){ return f ? String(f).slice(0,10) : ''; }
 
 function hojaBaseDatos(){
-  const filas = [['Nombre','Cédula','Edad','Tipo','Iglesia','Pastor/líder','Teléfono','Cuota campamento','Quiere remera','Talla','Costo remera','Descuento','Obligación total','Pagado','Saldo pendiente','Remera entregada','Fecha de inscripción']];
+  const filas = [['Nombre','Cédula','Edad','Tipo','Iglesia','Pastor/líder','Teléfono','Cuota campamento','Quiere remera','Cantidad remeras','Talla(s)','Costo por remera','Total remeras','Descuento','Obligación total','Pagado','Saldo pendiente','Remera entregada','Fecha de inscripción']];
   [...DATA.personas].sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).forEach(p=>{
     const obl = obligacionTotal(p), pag = pagadoPorPersona(p.id);
     filas.push([p.nombre, p.cedula, Number(p.edad)||'', p.tipo==='staff'?'Staff':'Acampante', iglesiaNombre(p.iglesiaId), p.pastor||'', p.telefono||'',
-      Number(p.cuotaCampamento)||0, esRemera(p)?'Sí':'No', p.tallaRemera||'', esRemera(p)?(Number(p.costoRemera)||0):0, Number(p.descuento)||0,
+      Number(p.cuotaCampamento)||0, esRemera(p)?'Sí':'No', cantRemeras(p), tallasTxt(p), esRemera(p)?(Number(p.costoRemera)||0):0, totalRemera(p), Number(p.descuento)||0,
       obl, pag, Math.max(obl-pag,0), esRemera(p)?(esEntregado(p)?'Sí':'No'):'', fechaTxt(p.fechaInscripcion)]);
   });
   return { nombre:'Base de datos', filas };
@@ -1811,10 +2056,10 @@ function hojaMovimientos(){
   return { nombre:'Movimientos', filas };
 }
 function hojaRemeras(){
-  const filas = [['Nombre','Tipo','Talla','Precio','Iglesia','Pagada','Entregada']];
+  const filas = [['Nombre','Tipo','Cantidad','Talla(s)','Precio c/u','Total','Iglesia','Pagada','Entregada']];
   DATA.personas.filter(esRemera).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre))).forEach(p=>{
-    const pagada = pagadoRemera(p) >= Number(p.costoRemera||0) && Number(p.costoRemera||0) > 0;
-    filas.push([p.nombre, p.tipo==='staff'?'Staff':'Acampante', p.tallaRemera||'', Number(p.costoRemera)||0, iglesiaNombre(p.iglesiaId), pagada?'Sí':'No', esEntregado(p)?'Sí':'No']);
+    const pagada = pagadoRemera(p) >= totalRemera(p) && totalRemera(p) > 0;
+    filas.push([p.nombre, p.tipo==='staff'?'Staff':'Acampante', cantRemeras(p), tallasTxt(p), Number(p.costoRemera)||0, totalRemera(p), iglesiaNombre(p.iglesiaId), pagada?'Sí':'No', esEntregado(p)?'Sí':'No']);
   });
   return { nombre:'Remeras', filas };
 }
@@ -1826,7 +2071,7 @@ function hojasResumen(){
   const { ingresos, gastos } = conceptosPrincipal();
   const { caja, banco } = calcularSaldos();
   return [
-    { nombre:'Ingresos y gastos', filas: filasEstadoResultados(ingresos, gastos) },
+    { nombre:'Ingresos y gastos', filas: [...filasEstadoResultados(ingresos, gastos), ['Saldo inicial', extraSaldos().saldoInicial], ['Total disponible', extraSaldos().disponible]] },
     { nombre:'Caja y banco', filas: [['Cuenta','Saldo'], ['Caja (efectivo)', caja], ['Banco (transferencias)', banco], ['Total', caja+banco]] }
   ];
 }
@@ -1868,8 +2113,187 @@ function exportarExcelReunion(){
   descargarExcel('Reunion_'+fechaTxt(r.fecha), [{ nombre:'Reunión', filas }]);
 }
 function exportarExcelTodo(){
-  descargarExcel('Libro_completo', [hojaBaseDatos(), ...hojasPorIglesia().slice(0,2), hojaMovimientos(), hojaRemeras(), ...hojasResumen(), ...hojasSubactividades(), hojaReuniones()]);
+  descargarExcel('Libro_completo', [hojaBaseDatos(), ...hojasPorIglesia().slice(0,2), hojaMovimientos(), hojaRemeras(), ...hojasResumen(), ...hojasSubactividades(), hojaPresupuesto(), hojaReuniones()]);
 }
+
+/* ============ LISTADO DE ACAMPANTES Y STAFF ============ */
+function listadoColumnasActivas(){
+  return Array.from(document.querySelectorAll('#lis-cols input:checked')).map(i=>i.value);
+}
+const LIS_DEFS = {
+  cedula:  { label:'Cédula',       get: p=>p.cedula||'' },
+  edad:    { label:'Edad',         get: p=>p.edad||'' },
+  iglesia: { label:'Iglesia',      get: p=>iglesiaNombre(p.iglesiaId) },
+  pastor:  { label:'Pastor/líder', get: p=>p.pastor||'' },
+  telefono:{ label:'Teléfono',     get: p=>p.telefono||'' },
+  remera:  { label:'Remera',       get: p=> esRemera(p) ? (cantRemeras(p)>1 ? cantRemeras(p)+' ('+tallasTxt(p)+')' : tallasTxt(p)) : '—' }
+};
+function listadoDatos(){
+  const tipo = document.getElementById('lis-tipo').value;
+  const ig = document.getElementById('lis-iglesia').value;
+  const orden = document.getElementById('lis-orden').value;
+  const cols = listadoColumnasActivas();
+  const cmp = (a,b)=> orden==='iglesia'
+    ? (iglesiaNombre(a.iglesiaId).localeCompare(iglesiaNombre(b.iglesiaId)) || String(a.nombre).localeCompare(String(b.nombre)))
+    : String(a.nombre).localeCompare(String(b.nombre));
+  const base = DATA.personas.filter(p=> !ig || p.iglesiaId===ig);
+  const grupos = [];
+  if(tipo==='todos' || tipo==='acampante') grupos.push({ titulo:'Acampantes', color:'var(--forest)', arr: base.filter(p=>p.tipo!=='staff').sort(cmp) });
+  if(tipo==='todos' || tipo==='staff') grupos.push({ titulo:'Staff', color:'var(--amber-dk,#B8860B)', arr: base.filter(p=>p.tipo==='staff').sort(cmp) });
+  return { grupos, cols };
+}
+function renderListado(){
+  const selIg = document.getElementById('lis-iglesia');
+  if(!selIg) return;
+  const act = selIg.value;
+  const optsIg = '<option value="">Todas las iglesias</option>' + DATA.iglesias.map(i=>`<option value="${i.id}">${escH(i.nombre)}</option>`).join('');
+  if(selIg.dataset.sig !== optsIg){ selIg.innerHTML = optsIg; selIg.dataset.sig = optsIg; if(act) selIg.value = act; }
+  const { grupos, cols } = listadoDatos();
+  const total = grupos.reduce((s,g)=>s+g.arr.length,0);
+  const th = 'padding:8px 8px;text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);border-bottom:2px solid var(--line);';
+  const td = 'padding:8px 8px;border-bottom:1px solid var(--line);font-size:13.5px;vertical-align:top;';
+  const igNom = selIg.value ? iglesiaNombre(selIg.value) : '';
+  document.getElementById('listado-contenido').innerHTML = `
+    <div style="background:linear-gradient(120deg,var(--forest),var(--forest-dk));color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div><div style="font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:700;">${escH(DATA.config.nombreCampamento||'CampApp')}</div>
+      <div style="font-size:19px;font-weight:700;margin-top:2px;">Listado de inscriptos${igNom?' · '+escH(igNom):''}</div></div>
+      <div style="text-align:right;"><div style="font-size:10px;letter-spacing:.06em;color:var(--amber);font-weight:700;">TOTAL</div><div style="font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;color:var(--amber);line-height:1;">${total}</div></div>
+    </div>
+    <div style="padding:14px 18px;">
+    ${grupos.map(g=>`
+      <div style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;background:${g.color};color:#fff;padding:8px 12px;border-radius:10px 10px 0 0;">
+          <b style="letter-spacing:.04em;">${g.titulo.toUpperCase()}</b><span style="font-family:'JetBrains Mono',monospace;font-weight:700;">${g.arr.length}</span>
+        </div>
+        <div style="overflow-x:auto;border:1px solid var(--line);border-top:none;border-radius:0 0 10px 10px;">
+        <table style="width:100%;table-layout:fixed;border-collapse:collapse;min-width:${300 + cols.length*90}px;">
+          <thead><tr><th style="${th}width:40px;">N°</th><th style="${th}width:${cols.length>3?'26%':'34%'};">Nombre</th>${cols.map(c=>`<th style="${th}">${LIS_DEFS[c].label}</th>`).join('')}</tr></thead>
+          <tbody>${g.arr.length ? g.arr.map((p,i)=>`<tr><td style="${td}color:var(--ink-soft);">${i+1}</td><td style="${td}font-weight:600;">${escH(p.nombre)}</td>${cols.map(c=>`<td style="${td}">${escH(LIS_DEFS[c].get(p))}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${cols.length+2}" style="${td}color:var(--ink-soft);">Sin personas en esta lista.</td></tr>`}</tbody>
+        </table></div>
+      </div>`).join('')}
+    </div>`;
+}
+function exportarExcelListado(){
+  const { grupos, cols } = listadoDatos();
+  const hojas = grupos.map(g=>({
+    nombre: g.titulo,
+    filas: [['N°','Nombre', ...cols.map(c=>LIS_DEFS[c].label)], ...g.arr.map((p,i)=>[i+1, p.nombre, ...cols.map(c=>{ const v = LIS_DEFS[c].get(p); return c==='edad' ? (Number(v)||'') : v; })]), ['TOTAL', g.arr.length]]
+  }));
+  descargarExcel('Listado', hojas);
+}
+
+/* ============ PRESUPUESTO ============ */
+let tipoPres = 'ingreso';
+function setTipoPres(t){
+  tipoPres = t;
+  document.querySelectorAll('#pres-tipo-toggle button').forEach(b=>b.classList.toggle('active', b.dataset.tipo===t));
+  renderPresupuesto();
+}
+function claveConcepto(c){
+  return _norm(c).replace(/\(.*?\)/g,'').replace(/^(ganancia neta|resultado negativo)\s*[–-]\s*/,'').replace(/\s+/g,' ').trim();
+}
+async function agregarPresupuesto(){
+  const err = document.getElementById('pres-err'); err.style.display = 'none';
+  const concepto = document.getElementById('pres-concepto').value.trim();
+  const monto = Number(document.getElementById('pres-monto').value)||0;
+  if(!concepto){ err.textContent = 'Ingresá el concepto.'; err.style.display = 'block'; return; }
+  if(monto<=0){ err.textContent = 'El monto debe ser mayor a 0.'; err.style.display = 'block'; return; }
+  await apiPost('addPresupuesto', { data: { tipo: tipoPres, concepto, monto } });
+  document.getElementById('pres-concepto').value = ''; document.getElementById('pres-monto').value = 0;
+}
+async function eliminarPresupuesto(id){
+  if(!confirm('¿Quitar este rubro del presupuesto?')) return;
+  await apiPost('deletePresupuesto', { id });
+}
+/* Une rubros presupuestados y reales por concepto. */
+function comparacionPresupuesto(){
+  const real = conceptosPrincipal();
+  const armar = (tipo, realArr)=>{
+    const mapa = new Map();
+    const get = (nombre)=>{ const k = claveConcepto(nombre); if(!mapa.has(k)) mapa.set(k, { nombre, pres:0, real:0 }); return mapa.get(k); };
+    (DATA.presupuesto||[]).filter(r=>r.tipo===tipo).forEach(r=>{ get(r.concepto).pres += Number(r.monto)||0; });
+    realArr.forEach(([n,v])=>{
+      const esSub = /subactividades/i.test(n);
+      const e = get(esSub ? (tipo==='ingreso' ? 'Subactividades (ganancia neta)' : 'Subactividades (resultado negativo)') : n);
+      e.real += v;
+    });
+    return [...mapa.values()].sort((a,b)=>Math.max(b.pres,b.real)-Math.max(a.pres,a.real));
+  };
+  const ingresos = armar('ingreso', real.ingresos), gastos = armar('gasto', real.gastos);
+  const suma = (arr,c)=>arr.reduce((s,x)=>s+x[c],0);
+  return { ingresos, gastos, pIng: suma(ingresos,'pres'), rIng: suma(ingresos,'real'), pGas: suma(gastos,'pres'), rGas: suma(gastos,'real') };
+}
+function renderPresupuesto(){
+  if(!document.getElementById('pres-comparacion')) return;
+  const dl = document.getElementById('pres-conceptos-list');
+  const base = tipoPres==='ingreso' ? [...(DATA.config.itemsIngreso||[]), 'Subactividades (ganancia neta)'] : [...(DATA.config.itemsGasto||[])];
+  dl.innerHTML = base.map(i=>`<option value="${escAttr(i)}">`).join('');
+
+  const c = comparacionPresupuesto();
+  const num = v => (Number(v)||0).toLocaleString('es-PY',{maximumFractionDigits:0});
+  const fila = (x, tipo)=>{
+    const dif = tipo==='ingreso' ? x.real - x.pres : x.pres - x.real;
+    const pct = x.pres>0 ? Math.round(x.real/x.pres*100) : null;
+    const bien = dif >= 0;
+    const colorBarra = tipo==='ingreso' ? (pct!==null && pct>=100 ? 'var(--ok)' : 'var(--amber)') : (pct!==null && pct>100 ? 'var(--ember)' : 'var(--ok)');
+    return `<tr>
+      <td style="padding:8px 6px;border-bottom:1px solid var(--line);">${escH(x.nombre)}${x.pres===0?' <span class="tag pending" style="font-size:10px;">sin presupuesto</span>':''}
+        ${pct!==null?`<div style="height:4px;background:var(--line);border-radius:4px;margin-top:5px;overflow:hidden;"><div style="width:${Math.min(pct,100)}%;height:100%;background:${colorBarra};"></div></div>`:''}</td>
+      <td style="padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-family:'JetBrains Mono',monospace;">${num(x.pres)}</td>
+      <td style="padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-family:'JetBrains Mono',monospace;">${num(x.real)}</td>
+      <td style="padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-family:'JetBrains Mono',monospace;font-weight:600;color:${bien?'var(--ok)':'var(--ember)'};">${dif>0?'+':''}${num(dif)}</td>
+      <td style="padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-size:12px;color:var(--ink-soft);">${pct!==null?pct+'%':'—'}</td>
+    </tr>`;
+  };
+  const bloque = (titulo, color, arr, tipo, p, r)=>`
+    <tr><td colspan="5" style="background:${color};color:#fff;padding:8px 10px;font-weight:700;letter-spacing:.03em;">${titulo}</td></tr>
+    ${arr.length ? arr.map(x=>fila(x,tipo)).join('') : `<tr><td colspan="5" style="padding:10px;color:var(--ink-soft);font-size:13px;">Sin datos todavía.</td></tr>`}
+    <tr style="font-weight:700;background:#F8F4E9;">
+      <td style="padding:8px 6px;">Total ${tipo==='ingreso'?'ingresos':'gastos'}</td>
+      <td style="padding:8px 6px;text-align:right;font-family:'JetBrains Mono',monospace;">${num(p)}</td>
+      <td style="padding:8px 6px;text-align:right;font-family:'JetBrains Mono',monospace;">${num(r)}</td>
+      <td style="padding:8px 6px;text-align:right;font-family:'JetBrains Mono',monospace;color:${(tipo==='ingreso'?r-p:p-r)>=0?'var(--ok)':'var(--ember)'};">${(tipo==='ingreso'?r-p:p-r)>0?'+':''}${num(tipo==='ingreso'?r-p:p-r)}</td>
+      <td style="padding:8px 6px;text-align:right;font-size:12px;color:var(--ink-soft);">${p>0?Math.round(r/p*100)+'%':'—'}</td>
+    </tr>`;
+  const resP = c.pIng - c.pGas, resR = c.rIng - c.rGas;
+  document.getElementById('pres-comparacion').innerHTML = `
+    <p class="small-note" style="margin-top:0;">Montos en Gs. En ingresos, la diferencia positiva es que se cobró más de lo previsto. En gastos, positiva es que se gastó menos de lo previsto.</p>
+    <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:13px;min-width:320px;">
+      <thead><tr><th style="padding:8px 6px;">Concepto</th><th style="padding:8px 6px;text-align:right;">Presup.</th><th style="padding:8px 6px;text-align:right;">Real</th><th style="padding:8px 6px;text-align:right;">Dif.</th><th style="padding:8px 6px;text-align:right;">Ejec.</th></tr></thead>
+      <tbody>
+        ${bloque('📥 INGRESOS','var(--forest)',c.ingresos,'ingreso',c.pIng,c.rIng)}
+        ${bloque('📤 GASTOS','var(--ember)',c.gastos,'gasto',c.pGas,c.rGas)}
+        <tr style="font-weight:700;background:${resR>=0?'#E3EFE5':'#F8E1DA'};">
+          <td style="padding:10px 6px;">RESULTADO</td>
+          <td style="padding:10px 6px;text-align:right;font-family:'JetBrains Mono',monospace;">${num(resP)}</td>
+          <td style="padding:10px 6px;text-align:right;font-family:'JetBrains Mono',monospace;">${num(resR)}</td>
+          <td style="padding:10px 6px;text-align:right;font-family:'JetBrains Mono',monospace;color:${resR-resP>=0?'var(--ok)':'var(--ember)'};">${resR-resP>0?'+':''}${num(resR-resP)}</td>
+          <td></td>
+        </tr>
+      </tbody></table></div>`;
+
+  const rubros = [...(DATA.presupuesto||[])].sort((a,b)=> (a.tipo===b.tipo?0:(a.tipo==='ingreso'?-1:1)) || String(a.concepto).localeCompare(String(b.concepto)));
+  document.getElementById('pres-lista').innerHTML = rubros.length ? rubros.map(r=>`
+    <div style="display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px;flex-wrap:wrap;">
+      <span class="tag ${r.tipo==='ingreso'?'ok':'pending'}">${r.tipo==='ingreso'?'Ingreso':'Gasto'}</span>
+      <span style="flex:1;min-width:120px;font-weight:600;">${escH(r.concepto)}</span>
+      <span class="mono">${fmt(r.monto)}</span>
+      <button class="btn ghost sm" onclick="abrirEdicion('presupuesto','${r.id}')">✏️ Editar</button>
+      <button class="btn danger" onclick="eliminarPresupuesto('${r.id}')">Eliminar</button>
+    </div>`).join('') : '<div class="empty">Todavía no cargaste rubros presupuestados.</div>';
+}
+function hojaPresupuesto(){
+  const c = comparacionPresupuesto();
+  const filas = [['Tipo','Concepto','Presupuestado','Real','Diferencia','Ejecución %']];
+  const add = (tipo,arr)=> arr.forEach(x=>{ const dif = tipo==='Ingreso' ? x.real-x.pres : x.pres-x.real; filas.push([tipo, x.nombre, x.pres, x.real, dif, x.pres>0?Math.round(x.real/x.pres*100):'']); });
+  add('Ingreso', c.ingresos);
+  filas.push(['Ingreso','TOTAL INGRESOS', c.pIng, c.rIng, c.rIng-c.pIng, c.pIng>0?Math.round(c.rIng/c.pIng*100):'']);
+  add('Gasto', c.gastos);
+  filas.push(['Gasto','TOTAL GASTOS', c.pGas, c.rGas, c.pGas-c.rGas, c.pGas>0?Math.round(c.rGas/c.pGas*100):'']);
+  filas.push(['','RESULTADO', c.pIng-c.pGas, c.rIng-c.rGas, (c.rIng-c.rGas)-(c.pIng-c.pGas), '']);
+  return { nombre:'Presupuesto vs Real', filas };
+}
+function exportarExcelPresupuesto(){ descargarExcel('Presupuesto_vs_Real', [hojaPresupuesto()]); }
 
 /* ============ REUNIONES DEL CONSEJO ============ */
 const REU_COLORES = [
@@ -1993,33 +2417,123 @@ function renderReuniones(){
     </div>`;
 }
 
-/* ============ EXPORTAR IMAGEN (JPG) ============ */
-function exportarImagen(elementId, titulo){
+/* ============ EXPORTAR IMAGEN (JPG) / PDF ============
+   Se dibuja una copia de la sección en un contenedor de ancho fijo (900 px, diseño de escritorio),
+   así el resultado sale igual en computadora y en celular. */
+function esMovil(){
+  return (window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || window.innerWidth < 800;
+}
+async function renderizarCanvas(el){
+  const ANCHO = 900;
+  const stage = document.createElement('div');
+  stage.className = 'export-stage';
+  const clone = el.cloneNode(true);
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+  clone.querySelectorAll('.row-actions, [data-no-export]').forEach(n=>n.remove());
+  if(clone.classList.contains('panel')){ clone.classList.add('active'); clone.style.display = 'block'; clone.style.padding = '12px'; clone.style.background = '#fff'; }
+  clone.querySelectorAll('.table-scroll, [style*="overflow-x"]').forEach(n=>{ n.style.overflow = 'visible'; });
+  clone.style.overflow = 'visible';
+  stage.appendChild(clone);
+  document.body.appendChild(stage);
+  try{
+    if(document.fonts && document.fonts.ready) await document.fonts.ready;
+    const w = Math.ceil(clone.getBoundingClientRect().width) || ANCHO;
+    const h = Math.ceil(clone.scrollHeight || clone.getBoundingClientRect().height);
+    // limita la resolución para no superar la memoria de canvas de los celulares
+    let scale = 2;
+    scale = Math.min(scale, Math.sqrt(12000000 / (w*h)), 15000 / h, 8000 / w * 1);
+    scale = Math.max(scale, 0.5);
+    return await html2canvas(clone, { scale, backgroundColor:'#ffffff', windowWidth: 1100, useCORS:true, logging:false });
+  } finally {
+    stage.remove();
+  }
+}
+function canvasABlob(canvas, tipo, calidad){
+  return new Promise(res=> canvas.toBlob(b=> res(b), tipo, calidad));
+}
+let _exportUrl = null, _exportBlob = null, _exportNombre = '';
+function cerrarVistaExport(){
+  document.getElementById('export-preview-overlay').style.display = 'none';
+  if(_exportUrl){ URL.revokeObjectURL(_exportUrl); _exportUrl = null; }
+  _exportBlob = null;
+}
+function descargarExport(){
+  if(!_exportBlob) return;
+  const a = document.createElement('a');
+  a.href = _exportUrl; a.download = _exportNombre; document.body.appendChild(a); a.click(); a.remove();
+}
+async function compartirExport(){
+  if(!_exportBlob) return;
+  try{
+    const file = new File([_exportBlob], _exportNombre, { type: _exportBlob.type });
+    if(navigator.canShare && navigator.canShare({ files:[file] })){ await navigator.share({ files:[file], title:_exportNombre }); }
+    else descargarExport();
+  }catch(e){ /* el usuario canceló */ }
+}
+function setExportando(on){
+  const v = document.getElementById('export-veil');
+  if(v) v.style.display = on ? 'flex' : 'none';
+}
+async function exportarImagen(elementId, titulo){
   const el = document.getElementById(elementId);
   if(!el){ alert('No se encontró la sección a exportar'); return; }
-  html2canvas(el, {scale:2, backgroundColor:'#ffffff', windowWidth:1100, width: el.scrollWidth}).then(canvas=>{
-    const link = document.createElement('a');
-    link.download = titulo.replace(/\s+/g,'_') + '.jpg';
-    link.href = canvas.toDataURL('image/jpeg', 0.92);
-    link.click();
-  });
+  setExportando(true);
+  try{
+    const canvas = await renderizarCanvas(el);
+    let blob = await canvasABlob(canvas, 'image/jpeg', 0.92);
+    let ext = 'jpg';
+    if(!blob){ blob = await canvasABlob(canvas, 'image/png'); ext = 'png'; }
+    if(!blob) throw new Error('sin imagen');
+    const nombre = titulo.replace(/\s+/g,'_') + '.' + ext;
+    if(esMovil()){
+      if(_exportUrl) URL.revokeObjectURL(_exportUrl);
+      _exportBlob = blob; _exportNombre = nombre; _exportUrl = URL.createObjectURL(blob);
+      document.getElementById('export-preview-img').src = _exportUrl;
+      const puedeCompartir = !!(navigator.canShare && navigator.canShare({ files:[new File([blob], nombre, {type: blob.type})] }));
+      document.getElementById('export-btn-share').style.display = puedeCompartir ? 'inline-block' : 'none';
+      document.getElementById('export-preview-overlay').style.display = 'flex';
+    } else {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 5000);
+    }
+  }catch(e){
+    alert('No se pudo generar la imagen. Probá de nuevo o desde una computadora.');
+  }finally{
+    setExportando(false);
+  }
 }
 
 /* ============ PDF EXPORT ============ */
-function exportarPDF(elementId, titulo){
+async function exportarPDF(elementId, titulo){
   const el = document.getElementById(elementId);
   if(!el){ alert('No se encontró la sección a exportar'); return; }
-  html2canvas(el, {scale:2, backgroundColor:'#ffffff', windowWidth:1100, width: el.scrollWidth}).then(canvas=>{
+  setExportando(true);
+  try{
+    const canvas = await renderizarCanvas(el);
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF('p','pt','a4');
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const imgWidth = pageWidth - 60;
-    const imgHeight = canvas.height * imgWidth / canvas.width;
-    pdf.setFontSize(14);
-    pdf.text(titulo, 30, 34);
-    pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 30, 50, imgWidth, imgHeight);
+    const pageW = pdf.internal.pageSize.getWidth(), pageH = pdf.internal.pageSize.getHeight();
+    const margen = 30, imgW = pageW - margen*2;
+    const pxPorPagina = Math.floor((pageH - margen*2 - 20) * canvas.width / imgW);
+    let y = 0, pagina = 0;
+    while(y < canvas.height){
+      const alto = Math.min(pxPorPagina, canvas.height - y);
+      const parte = document.createElement('canvas');
+      parte.width = canvas.width; parte.height = alto;
+      parte.getContext('2d').drawImage(canvas, 0, y, canvas.width, alto, 0, 0, canvas.width, alto);
+      if(pagina>0) pdf.addPage();
+      if(pagina===0){ pdf.setFontSize(13); pdf.text(titulo, margen, 24); }
+      pdf.addImage(parte.toDataURL('image/jpeg', 0.92), 'JPEG', margen, margen + (pagina===0?0:-6), imgW, alto * imgW / canvas.width);
+      y += alto; pagina++;
+    }
     pdf.save(titulo.replace(/\s+/g,'_')+'.pdf');
-  });
+  }catch(e){
+    alert('No se pudo generar el PDF. Probá de nuevo.');
+  }finally{
+    setExportando(false);
+  }
 }
 
 /* ============ RENDER ALL ============ */
@@ -2056,6 +2570,8 @@ function renderAll(){
   renderResumen();
   renderSubactividades();
   renderReuniones();
+  renderPresupuesto();
+  renderListado();
   renderEstadoPersona();
   if(DATA.config.temaColor) aplicarTema(DATA.config.temaColor);
   if(DATA.config.fuenteTexto) aplicarFuente(DATA.config.fuenteTexto);
